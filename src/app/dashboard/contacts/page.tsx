@@ -11,11 +11,11 @@ import {
   Tag,
   MoreVertical,
   Edit,
-  Trash2
+  Trash2,
+  Users
 } from "lucide-react"
-import { useState } from "react"
+import { useState, useRef, useEffect } from "react"
 import { formatDate } from "@/lib/utils"
-import { Users } from "lucide-react"
 
 interface Contact {
   id: string
@@ -40,11 +40,26 @@ async function getContacts(search?: string): Promise<Contact[]> {
 export default function ContactsPage() {
   const [search, setSearch] = useState("")
   const [showDeleteModal, setShowDeleteModal] = useState<string | null>(null)
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null)
+  const dropdownRef = useRef<HTMLDivElement>(null)
 
   const { data: contacts, isLoading, refetch } = useQuery({
-    queryKey: ["contacts", search],
-    queryFn: () => getContacts(search),
-  })
+  queryKey: ["contacts", search],
+  queryFn: () => getContacts(search),
+  staleTime: 0, // Always fetch fresh data when navigating to this page
+  refetchOnMount: true, // Refetch when component mounts
+})
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setOpenDropdown(null)
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [])
 
   const handleDelete = async (id: string) => {
     try {
@@ -83,13 +98,39 @@ export default function ContactsPage() {
         </Link>
       </div>
 
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 max-w-md w-full mx-4">
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Contact</h3>
+            <p className="text-gray-600 mb-6">
+              Are you sure you want to delete this contact? This action cannot be undone and will remove all associated communications and follow-ups.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowDeleteModal(null)}
+                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleDelete(showDeleteModal)}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Search Bar */}
       <div className="bg-white rounded-xl shadow-sm p-4 mb-6">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
           <input
             type="text"
-            placeholder="Search contacts by name, company, email..."
+            placeholder="Search contacts by name, email, company, or tags..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -126,26 +167,43 @@ export default function ContactsPage() {
                     </div>
                   )}
                 </div>
-                <div className="relative group">
-                  <button className="p-1 hover:bg-gray-100 rounded">
+                <div className="relative" ref={openDropdown === contact.id ? dropdownRef : null}>
+                  <button
+                    onClick={() => setOpenDropdown(openDropdown === contact.id ? null : contact.id)}
+                    className="p-1 hover:bg-gray-100 rounded transition-colors"
+                  >
                     <MoreVertical className="h-5 w-5 text-gray-400" />
                   </button>
-                  <div className="absolute right-0 mt-1 w-48 bg-white rounded-lg shadow-lg border border-gray-200 hidden group-hover:block z-10">
-                    <Link
-                      href={`/dashboard/contacts/${contact.id}/edit`}
-                      className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
-                    >
-                      <Edit className="h-4 w-4 mr-2" />
-                      Edit
-                    </Link>
-                    <button
-                      onClick={() => setShowDeleteModal(contact.id)}
-                      className="flex items-center px-4 py-2 text-sm text-red-600 hover:bg-red-50 w-full"
-                    >
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Delete
-                    </button>
-                  </div>
+                  {openDropdown === contact.id && (
+                    <div className="absolute right-0 mt-1 w-48 bg-white rounded-lg shadow-lg border border-gray-200 z-20">
+                      <Link
+                        href={`/dashboard/contacts/${contact.id}/edit`}
+                        onClick={() => setOpenDropdown(null)}
+                        className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 rounded-t-lg"
+                      >
+                        <Edit className="h-4 w-4 mr-2" />
+                        Edit Contact
+                      </Link>
+                      <Link
+                        href={`/dashboard/contacts/${contact.id}`}
+                        onClick={() => setOpenDropdown(null)}
+                        className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                      >
+                        <Users className="h-4 w-4 mr-2" />
+                        View Details
+                      </Link>
+                      <button
+                        onClick={() => {
+                          setOpenDropdown(null)
+                          setShowDeleteModal(contact.id)
+                        }}
+                        className="flex items-center px-4 py-2 text-sm text-red-600 hover:bg-red-50 w-full rounded-b-lg"
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete Contact
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 

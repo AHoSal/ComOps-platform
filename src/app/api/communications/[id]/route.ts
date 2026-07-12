@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
+import { auth } from "@/lib/auth"
 
 export async function GET(
   request: NextRequest,
@@ -52,16 +53,24 @@ export async function PUT(
       )
     }
 
+    // Build update data
+    const updateData: any = {
+      type: body.type,
+      summary: body.summary,
+      importantInfo: body.importantInfo || null,
+      agreements: body.agreements || null,
+      outcomes: body.outcomes || null,
+      nextSteps: body.nextSteps || null,
+    }
+
+    // Use custom date if provided
+    if (body.customDate) {
+      updateData.createdAt = new Date(body.customDate)
+    }
+
     const communication = await prisma.communication.update({
       where: { id },
-      data: {
-        type: body.type,
-        summary: body.summary,
-        importantInfo: body.importantInfo || null,
-        agreements: body.agreements || null,
-        outcomes: body.outcomes || null,
-        nextSteps: body.nextSteps || null,
-      },
+      data: updateData,
     })
 
     return NextResponse.json(communication)

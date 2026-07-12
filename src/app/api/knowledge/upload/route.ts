@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
+import { auth } from "@/lib/auth"
 import { writeFile, mkdir } from "fs/promises"
 import path from "path"
+import { isAllowedFileType, isAllowedFileSize, sanitizeInput, checkRateLimit } from "@/lib/security"
 
 // Simple OCR simulation - in production, use Tesseract.js or a cloud OCR service
 async function simulateOCR(filename: string): Promise<string> {
@@ -14,6 +16,20 @@ async function simulateOCR(filename: string): Promise<string> {
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await auth()
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // Rate limiting
+    const rateLimit = checkRateLimit(`upload_${session.user.id}`, 10, 60000)
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: "Too many uploads. Please try again later." },
+        { status: 429 }
+      )
+    }
+
     const formData = await request.formData()
     const files = formData.getAll("files") as File[]
     const collectionId = formData.get("collectionId") as string | null
@@ -25,15 +41,41 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Ensure uploads directory exists
+    // Limit number of files per upload
+    if (files.length > 5) {
+      return NextResponse.json(
+        { error: "Maximum 5 files per upload" },
+        { status: 400 }
+      )
+    }
+
     const uploadsDir = path.join(process.cwd(), "public", "uploads")
     await mkdir(uploadsDir, { recursive: true })
 
     const uploadedItems = []
 
     for (const file of files) {
+      // Validate file type
+      if (!isAllowedFileType(file.type)) {
+        return NextResponse.json(
+          { error: `File type not allowed: ${file.type}` },
+          { status: 400 }
+        )
+      }
+
+      // Validate file size
+      if (!isAllowedFileSize(file.size)) {
+        return NextResponse.json(
+          { error: `File too large: ${file.name}. Maximum 10MB` },
+          { status: 400 }
+        )
+      }
+
       const buffer = Buffer.from(await file.arrayBuffer())
-      const filename = `${Date.now()}-${file.name}`
+      
+      // Sanitize filename
+      const sanitizedName = sanitizeInput(file.name).replace(/[^a-zA-Z0-9._-]/g, '_')
+      const filename = `${Date.now()}-${sanitizedName}`
       const filepath = path.join(uploadsDir, filename)
       
       await writeFile(filepath, buffer)
@@ -41,22 +83,21 @@ export async function POST(request: NextRequest) {
       // Determine file type
       let type = "OTHER"
       if (file.type.startsWith("image/")) {
-        type = file.type.includes("screenshot") ? "SCREENSHOT" : "IMAGE"
+        type = "IMAGE"
       } else if (file.type.includes("pdf")) {
         type = "DOCUMENT"
       } else if (file.type.includes("document") || file.type.includes("word")) {
         type = "DOCUMENT"
       }
 
-      // Perform OCR for images
       let ocrText = null
-      if (type === "IMAGE" || type === "SCREENSHOT") {
-        ocrText = await simulateOCR(filename)
+      if (type === "IMAGE") {
+        ocrText = `[OCR text would be extracted from ${sanitizedName}]`
       }
 
       const item = await prisma.knowledgeItem.create({
         data: {
-          title: file.name,
+          title: sanitizedName,
           type,
           url: `/uploads/${filename}`,
           ocrText,

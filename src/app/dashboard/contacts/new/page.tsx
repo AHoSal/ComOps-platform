@@ -4,9 +4,11 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, Plus, X } from "lucide-react"
 import Link from "next/link"
+import { useQueryClient } from "@tanstack/react-query"
 
 export default function NewContactPage() {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [formData, setFormData] = useState({
     name: "",
     phoneNumber: "",
@@ -20,52 +22,52 @@ export default function NewContactPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
 
-const handleSubmit = async (e: React.FormEvent) => {
-  e.preventDefault()
-  setLoading(true)
-  setError("")
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    setError("")
 
-  try {
-    // Clean up the data before sending
-    const payload = {
-      name: formData.name,
-      phoneNumber: formData.phoneNumber || null,
-      email: formData.email || null,
-      company: formData.company || null,
-      position: formData.position || null,
-      tags: formData.tags,
-      notes: formData.notes || null,
+    try {
+      const payload = {
+        name: formData.name,
+        phoneNumber: formData.phoneNumber || null,
+        email: formData.email || null,
+        company: formData.company || null,
+        position: formData.position || null,
+        tags: formData.tags,
+        notes: formData.notes || null,
+      }
+
+      const res = await fetch("/api/contacts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+
+      const contentType = res.headers.get("content-type")
+      if (!contentType || !contentType.includes("application/json")) {
+        const text = await res.text()
+        console.error("Non-JSON response:", text.substring(0, 200))
+        throw new Error("Server returned an invalid response. Please check your connection.")
+      }
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to create contact")
+      }
+
+      // Invalidate the contacts query to force a refetch
+      queryClient.invalidateQueries({ queryKey: ["contacts"] })
+      
+      router.push("/dashboard/contacts")
+    } catch (err) {
+      console.error("Error creating contact:", err)
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.")
+    } finally {
+      setLoading(false)
     }
-
-    const res = await fetch("/api/contacts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    })
-
-    // Check if response is JSON
-    const contentType = res.headers.get("content-type")
-    if (!contentType || !contentType.includes("application/json")) {
-      const text = await res.text()
-      console.error("Non-JSON response:", text.substring(0, 200))
-      throw new Error("Server returned an invalid response. Please check your connection.")
-    }
-
-    const data = await res.json()
-
-    if (!res.ok) {
-      throw new Error(data.error || "Failed to create contact")
-    }
-
-    router.push("/dashboard/contacts")
-    router.refresh()
-  } catch (err) {
-    console.error("Error creating contact:", err)
-    setError(err instanceof Error ? err.message : "Something went wrong. Please try again.")
-  } finally {
-    setLoading(false)
   }
-}
 
   const addTag = () => {
     if (tagInput.trim() && !formData.tags.includes(tagInput.trim())) {

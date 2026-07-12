@@ -5,6 +5,7 @@ import { useRouter, useParams } from "next/navigation"
 import { ArrowLeft, Plus, X } from "lucide-react"
 import Link from "next/link"
 import { useQuery } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 
 interface Contact {
   id: string
@@ -27,6 +28,7 @@ export default function EditContactPage() {
   const router = useRouter()
   const params = useParams()
   const contactId = params.id as string
+  const queryClient = useQueryClient()
 
   const { data: contact, isLoading } = useQuery({
     queryKey: ["contact", contactId],
@@ -84,6 +86,13 @@ export default function EditContactPage() {
     } finally {
       setLoading(false)
     }
+
+    // Invalidate queries to refresh the contacts list
+queryClient.invalidateQueries({ queryKey: ["contacts"] })
+queryClient.invalidateQueries({ queryKey: ["contact", contactId] })
+
+router.push(`/dashboard/contacts/${contactId}`)
+router.refresh()
   }
 
   const addTag = () => {

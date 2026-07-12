@@ -5,6 +5,7 @@ import { useRouter, useParams } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { useQuery } from "@tanstack/react-query"
+import moment from "moment-jalaali"
 
 interface Communication {
   id: string
@@ -15,6 +16,7 @@ interface Communication {
   agreements: string | null
   outcomes: string | null
   nextSteps: string | null
+  createdAt: string
   contact: {
     id: string
     name: string
@@ -44,12 +46,18 @@ export default function EditCommunicationPage() {
     agreements: "",
     outcomes: "",
     nextSteps: "",
+    customDate: "",
+    customTime: "",
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
 
   useEffect(() => {
     if (communication) {
+      const date = new Date(communication.createdAt)
+      const dateStr = date.toISOString().split('T')[0]
+      const timeStr = date.toTimeString().slice(0, 5)
+      
       setFormData({
         type: communication.type,
         summary: communication.summary,
@@ -57,9 +65,16 @@ export default function EditCommunicationPage() {
         agreements: communication.agreements || "",
         outcomes: communication.outcomes || "",
         nextSteps: communication.nextSteps || "",
+        customDate: dateStr,
+        customTime: timeStr,
       })
     }
   }, [communication])
+
+  const getShamsiDate = (dateStr: string): string => {
+    if (!dateStr) return ""
+    return moment(dateStr).format('jYYYY/jMM/jDD')
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -67,10 +82,31 @@ export default function EditCommunicationPage() {
     setError("")
 
     try {
+      // Build custom date if provided
+      let customDateTime = null
+      if (formData.customDate && formData.customTime) {
+        customDateTime = new Date(`${formData.customDate}T${formData.customTime}`).toISOString()
+      } else if (formData.customDate) {
+        customDateTime = new Date(formData.customDate).toISOString()
+      }
+
+      const payload: any = {
+        type: formData.type,
+        summary: formData.summary,
+        importantInfo: formData.importantInfo || null,
+        agreements: formData.agreements || null,
+        outcomes: formData.outcomes || null,
+        nextSteps: formData.nextSteps || null,
+      }
+
+      if (customDateTime) {
+        payload.customDate = customDateTime
+      }
+
       const res = await fetch(`/api/communications/${commId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       })
 
       if (!res.ok) {
@@ -124,6 +160,7 @@ export default function EditCommunicationPage() {
       )}
 
       <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-sm p-6 space-y-6">
+        {/* Communication Type */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Communication Type *
@@ -142,6 +179,46 @@ export default function EditCommunicationPage() {
           </select>
         </div>
 
+        {/* Custom Date/Time */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-3">
+            When did this communication happen?
+          </label>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-gray-500 mb-1">
+                Date
+              </label>
+              <input
+                type="date"
+                value={formData.customDate}
+                onChange={(e) => setFormData({ ...formData, customDate: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+              {formData.customDate && (
+                <p className="text-xs text-blue-600 mt-1">
+                  {getShamsiDate(formData.customDate)}
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-500 mb-1">
+                Time
+              </label>
+              <input
+                type="time"
+                value={formData.customTime}
+                onChange={(e) => setFormData({ ...formData, customTime: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+          </div>
+          <p className="text-xs text-gray-400 mt-2">
+            Modify the date and time of this communication if needed
+          </p>
+        </div>
+
+        {/* Summary */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Summary *
@@ -155,6 +232,7 @@ export default function EditCommunicationPage() {
           />
         </div>
 
+        {/* Important Information */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Important Information
@@ -167,6 +245,7 @@ export default function EditCommunicationPage() {
           />
         </div>
 
+        {/* Agreements */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Agreements Made
@@ -179,6 +258,7 @@ export default function EditCommunicationPage() {
           />
         </div>
 
+        {/* Outcomes */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Outcomes
@@ -191,6 +271,7 @@ export default function EditCommunicationPage() {
           />
         </div>
 
+        {/* Next Steps */}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Next Steps

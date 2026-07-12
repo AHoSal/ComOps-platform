@@ -16,11 +16,14 @@ import {
   Plus,
   FileText,
   Calendar,
+  Users,
   Trash2,
   Pencil
 } from "lucide-react"
 import { formatDateTime } from "@/lib/utils"
-import { useState } from "react"
+import { useState, useRef, useEffect } from "react"
+// import { ChevronDown } from "lucide-react"
+import { useQueryClient } from "@tanstack/react-query"
 
 interface Communication {
   id: string
@@ -75,6 +78,9 @@ export default function ContactDetailPage() {
   const router = useRouter()
   const contactId = params.id as string
   const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [showCommDropdown, setShowCommDropdown] = useState(false)
+  const commDropdownRef = useRef<HTMLDivElement>(null)
+  const queryClient = useQueryClient()
 
   const { data: contact, isLoading, refetch } = useQuery({
     queryKey: ["contact", contactId],
@@ -90,18 +96,31 @@ export default function ContactDetailPage() {
   }
 
   const handleDelete = async () => {
-    try {
-      const res = await fetch(`/api/contacts/${contactId}`, {
-        method: "DELETE",
-      })
-      if (res.ok) {
-        router.push("/dashboard/contacts")
-        router.refresh()
-      }
-    } catch (error) {
-      console.error("Failed to delete contact:", error)
+  try {
+    const res = await fetch(`/api/contacts/${contactId}`, {
+      method: "DELETE",
+    })
+    if (res.ok) {
+      // Invalidate contacts list query
+      queryClient.invalidateQueries({ queryKey: ["contacts"] })
+      router.push("/dashboard/contacts")
+      router.refresh()
+    }
+  } catch (error) {
+    console.error("Failed to delete contact:", error)
+  }
+}
+
+  useEffect(() => {
+  function handleClickOutside(event: MouseEvent) {
+    if (commDropdownRef.current && !commDropdownRef.current.contains(event.target as Node)) {
+      setShowCommDropdown(false)
     }
   }
+  document.addEventListener("mousedown", handleClickOutside)
+  return () => document.removeEventListener("mousedown", handleClickOutside)
+}, [])
+
 
   if (isLoading) {
     return (
@@ -204,28 +223,41 @@ export default function ContactDetailPage() {
           </div>
           
           <div className="flex gap-3">
-            <Link
-              href={`/dashboard/communications/new?contactId=${contact.id}`}
-              className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-            >
-              <Plus className="h-5 w-5 mr-2" />
-              Log Communication
-            </Link>
-            <Link
-              href={`/dashboard/contacts/${contact.id}/edit`}
-              className="flex items-center px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
-            >
-              <Edit className="h-5 w-5 mr-2" />
-              Edit
-            </Link>
-            <button
-              onClick={() => setShowDeleteModal(true)}
-              className="flex items-center px-4 py-2 border border-red-300 text-red-700 rounded-lg hover:bg-red-50"
-            >
-              <Trash2 className="h-5 w-5 mr-2" />
-              Delete
-            </button>
+              <div className="relative" ref={commDropdownRef}>
+                <Link
+                  href={`/dashboard/communications/new?contactId=${contact.id}`}
+                  className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                >
+                  <Plus className="h-5 w-5 mr-2" />
+                  Log Communication
+                </Link>
+                <Link
+                  href={`/dashboard/contacts/${contact.id}/edit`}
+                  className="flex items-center px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+                >
+                  <Edit className="h-5 w-5 mr-2" />
+                  Edit
+                </Link>
+                <button
+                  onClick={() => setShowDeleteModal(true)}
+                  className="flex items-center px-4 py-2 border border-red-300 text-red-700 rounded-lg hover:bg-red-50"
+                >
+                  <Trash2 className="h-5 w-5 mr-2" />
+                  Delete
+                </button>
+                <Link
+                   href={`/dashboard/communications/new?contactId=new`}
+                   onClick={() => setShowCommDropdown(false)}
+                   className="flex items-center px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 rounded-b-lg"
+                >
+                  <Users className="h-4 w-4 mr-3 text-green-600" />
+          <div>
+            <p className="font-medium">Log for New Contact</p>
+            <p className="text-xs text-gray-500">Create a new contact and log a communication</p>
           </div>
+                </Link>
+              </div>
+            </div>
         </div>
 
         {contact.tags && parseTags(contact.tags).length > 0 && (
@@ -281,6 +313,26 @@ export default function ContactDetailPage() {
                                 <Pencil className="h-3 w-3 mr-1" />
                                 Edit
                               </Link>
+                              <button
+                                onClick={async () => {
+                                  if (confirm("Delete this communication? This action cannot be undone.")) {
+                                    try {
+                                      const res = await fetch(`/api/communications/${item.content.id}`, {
+                                        method: "DELETE",
+                                      })
+                                      if (res.ok) {
+                                        refetch()
+                                      }
+                                    } catch (error) {
+                                      console.error("Failed to delete communication:", error)
+                                    }
+                                  }
+                                }}
+                                className="text-xs text-red-600 hover:underline flex items-center"
+                              >
+                                <Trash2 className="h-3 w-3 mr-1" />
+                                Delete
+                              </button>
                             </div>
                             <span className="text-xs text-gray-400">
                               {formatDateTime(item.date)}

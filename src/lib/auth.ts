@@ -16,12 +16,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           throw new Error("Email and password required")
         }
 
-        // @ts-ignore - User model exists after prisma generate
-        const user = await prisma.user.findUnique({
+        const user = await (prisma.user as any).findUnique({
           where: { email: credentials.email as string },
         })
 
         if (!user) {
+          // Use generic error message to prevent user enumeration
           throw new Error("Invalid credentials")
         }
 
@@ -47,6 +47,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   session: {
     strategy: "jwt",
+    maxAge: 7 * 24 * 60 * 60, // 7 days
+  },
+  cookies: {
+    sessionToken: {
+      name: `__Secure-next-auth.session-token`,
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: process.env.NODE_ENV === "production",
+      },
+    },
   },
   callbacks: {
     async jwt({ token, user }) {

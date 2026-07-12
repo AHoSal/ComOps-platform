@@ -61,16 +61,24 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Contact not found" }, { status: 404 })
     }
 
+    // Build communication data
+    const commData: any = {
+      contactId: body.contactId,
+      type: body.type,
+      summary: body.summary,
+      importantInfo: body.importantInfo || null,
+      agreements: body.agreements || null,
+      outcomes: body.outcomes || null,
+      nextSteps: body.nextSteps || null,
+    }
+
+    // Use custom date if provided
+    if (body.customDate) {
+      commData.createdAt = new Date(body.customDate)
+    }
+
     const communication = await prisma.communication.create({
-      data: {
-        contactId: body.contactId,
-        type: body.type,
-        summary: body.summary,
-        importantInfo: body.importantInfo || null,
-        agreements: body.agreements || null,
-        outcomes: body.outcomes || null,
-        nextSteps: body.nextSteps || null,
-      },
+      data: commData,
     })
 
     if (body.createFollowUp && body.followUpTitle && body.followUpDueDate) {

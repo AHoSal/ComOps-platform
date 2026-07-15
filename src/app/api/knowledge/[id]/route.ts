@@ -1,16 +1,33 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
+import { auth } from "@/lib/auth"
 
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await auth()
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
     const { id } = await params
     
-    await prisma.knowledgeItem.delete({
+    // Knowledge items don't have direct user ownership in this design,
+    // but we should verify the item exists
+    const existingItem = await prisma.knowledgeItem.findUnique({
       where: { id },
     })
+
+    if (!existingItem) {
+      return NextResponse.json(
+        { error: "Knowledge item not found" },
+        { status: 404 }
+      )
+    }
+
+    await prisma.knowledgeItem.delete({ where: { id } })
 
     return NextResponse.json({ success: true })
   } catch (error) {

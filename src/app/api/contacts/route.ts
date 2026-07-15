@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
 import { sanitizeInput, checkRateLimit, isValidEmail, isValidPhone } from "@/lib/security"
+import { logAudit } from "@/lib/audit-log"
 
 
 export async function GET(request: NextRequest) {
@@ -113,6 +114,13 @@ export async function POST(request: NextRequest) {
       },
     })
 
+    logAudit({
+  userId: session.user.id,
+  action: "CREATE",
+  resource: "CONTACT",
+  resourceId: contact.id,
+  details: `Created contact: ${sanitizedData.name}`,
+})
     return NextResponse.json(contact, { status: 201 })
   } catch (error) {
     console.error("Failed to create contact:", error)

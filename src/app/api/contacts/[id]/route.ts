@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
+import { sanitizeInput, isValidEmail, isValidPhone } from "@/lib/security"
+
 
 export async function GET(
   request: NextRequest,
@@ -15,19 +17,13 @@ export async function GET(
     const { id } = await params
     
     const contact = await (prisma.contact as any).findFirst({
-      where: { 
-        id,
-        userId: session.user.id,
-      },
-      include: {
-        communications: {
-          orderBy: { createdAt: "desc" },
-        },
-        followUps: {
-          orderBy: { dueDate: "desc" },
-        },
-      },
-    })
+  where: { id, userId: session.user.id },
+  include: {
+    communications: { orderBy: { createdAt: "desc" } },
+    followUps: { orderBy: { dueDate: "desc" } },
+    invoices: { orderBy: { invoiceDate: "desc" } },
+  },
+})
 
     if (!contact) {
       return NextResponse.json({ error: "Contact not found" }, { status: 404 })
@@ -67,6 +63,25 @@ export async function PUT(
     if (!existingContact) {
       return NextResponse.json({ error: "Contact not found" }, { status: 404 })
     }
+
+    if (body.email && !isValidEmail(body.email)) {
+  return NextResponse.json({ error: "Invalid email format" }, { status: 400 })
+}
+
+if (body.phoneNumber && !isValidPhone(body.phoneNumber)) {
+  return NextResponse.json({ error: "Invalid phone number format" }, { status: 400 })
+}
+
+// Sanitize inputs
+const updateData = {
+  name: sanitizeInput(body.name.trim()),
+  phoneNumber: body.phoneNumber ? sanitizeInput(body.phoneNumber) : null,
+  email: body.email ? sanitizeInput(body.email.toLowerCase()) : null,
+  company: body.company ? sanitizeInput(body.company) : null,
+  position: body.position ? sanitizeInput(body.position) : null,
+  tags: JSON.stringify(body.tags || []),
+  notes: body.notes ? sanitizeInput(body.notes) : null,
+}
 
     const updatedContact = await prisma.contact.update({
       where: { id },

@@ -21,7 +21,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Rate limiting
     const rateLimit = checkRateLimit(`upload_${session.user.id}`, 10, 60000)
     if (!rateLimit.allowed) {
       return NextResponse.json(
@@ -35,52 +34,35 @@ export async function POST(request: NextRequest) {
     const collectionId = formData.get("collectionId") as string | null
 
     if (!files || files.length === 0) {
-      return NextResponse.json(
-        { error: "No files provided" },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: "No files provided" }, { status: 400 })
     }
 
-    // Limit number of files per upload
     if (files.length > 5) {
-      return NextResponse.json(
-        { error: "Maximum 5 files per upload" },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: "Maximum 5 files per upload" }, { status: 400 })
     }
 
-    const uploadsDir = path.join(process.cwd(), "public", "uploads")
+    // Store files outside public folder for security
+    const uploadsDir = path.join(process.cwd(), "storage", "uploads", session.user.id)
     await mkdir(uploadsDir, { recursive: true })
 
     const uploadedItems = []
 
     for (const file of files) {
-      // Validate file type
       if (!isAllowedFileType(file.type)) {
-        return NextResponse.json(
-          { error: `File type not allowed: ${file.type}` },
-          { status: 400 }
-        )
+        return NextResponse.json({ error: `File type not allowed: ${file.type}` }, { status: 400 })
       }
 
-      // Validate file size
       if (!isAllowedFileSize(file.size)) {
-        return NextResponse.json(
-          { error: `File too large: ${file.name}. Maximum 10MB` },
-          { status: 400 }
-        )
+        return NextResponse.json({ error: `File too large: ${file.name}` }, { status: 400 })
       }
 
       const buffer = Buffer.from(await file.arrayBuffer())
-      
-      // Sanitize filename
       const sanitizedName = sanitizeInput(file.name).replace(/[^a-zA-Z0-9._-]/g, '_')
       const filename = `${Date.now()}-${sanitizedName}`
       const filepath = path.join(uploadsDir, filename)
       
       await writeFile(filepath, buffer)
 
-      // Determine file type
       let type = "OTHER"
       if (file.type.startsWith("image/")) {
         type = "IMAGE"
@@ -90,17 +72,13 @@ export async function POST(request: NextRequest) {
         type = "DOCUMENT"
       }
 
-      let ocrText = null
-      if (type === "IMAGE") {
-        ocrText = `[OCR text would be extracted from ${sanitizedName}]`
-      }
-
       const item = await prisma.knowledgeItem.create({
         data: {
+          userId: session.user.id,
           title: sanitizedName,
           type,
-          url: `/uploads/${filename}`,
-          ocrText,
+          url: `/api/files/${session.user.id}/${filename}`, // Serve through API
+          ocrText: type === "IMAGE" ? `[OCR text would be extracted from ${sanitizedName}]` : null,
           metadata: JSON.stringify({
             originalName: file.name,
             size: file.size,
@@ -116,9 +94,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(uploadedItems, { status: 201 })
   } catch (error) {
     console.error("Upload failed:", error)
-    return NextResponse.json(
-      { error: "Failed to upload files" },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: "Failed to upload files" }, { status: 500 })
   }
 }

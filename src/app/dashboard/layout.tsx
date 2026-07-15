@@ -18,9 +18,9 @@ import {
   X,
   BookOpen,
   LogOut,
-  User,
   Settings,
-  ChevronDown
+  ChevronDown,
+  DollarSign
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import NotificationChecker from "@/components/notification-checker"
@@ -31,6 +31,7 @@ const navigation = [
   { name: "Communications", href: "/dashboard/communications", icon: MessageSquare },
   { name: "Follow-ups", href: "/dashboard/follow-ups", icon: Bell },
   { name: "Tasks", href: "/dashboard/tasks", icon: CheckSquare },
+  { name: "Invoices", href: "/dashboard/invoices", icon: DollarSign },
   { name: "Messages", href: "/dashboard/messages", icon: Library },
   { name: "Knowledge", href: "/dashboard/knowledge", icon: FolderOpen },
   { name: "Collections", href: "/dashboard/collections", icon: BookOpen },
@@ -45,25 +46,14 @@ export default function DashboardLayout({
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { data: session, status } = useSession()
+  const { data: session } = useSession()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
 
   const handleSignOut = async () => {
-  await signOut({ 
-    redirect: true,
-    callbackUrl: "/login"
-  })
-  // const handleSignOut = async () => {
-//   try {
-//     await signOut({ redirect: false })
-//     window.location.href = "/login"
-//   } catch (error) {
-//     console.error("Sign out failed:", error)
-//     window.location.href = "/login"
-//   }
-// }
-}
+    await signOut({ redirect: false })
+    window.location.href = "/login"
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -117,7 +107,6 @@ export default function DashboardLayout({
 
         {/* User Profile Section */}
         <div className="border-t border-gray-200">
-          {/* Profile Menu Toggle */}
           <button
             onClick={() => setProfileMenuOpen(!profileMenuOpen)}
             className="w-full flex items-center gap-3 p-4 hover:bg-gray-50 transition-colors"
@@ -141,7 +130,6 @@ export default function DashboardLayout({
             )} />
           </button>
 
-          {/* Profile Dropdown */}
           {profileMenuOpen && (
             <div className="px-4 pb-4 space-y-1">
               <Link
@@ -174,7 +162,6 @@ export default function DashboardLayout({
 
       {/* Main content */}
       <div className="lg:pl-64">
-        {/* Top bar for mobile */}
         <div className="lg:hidden bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between">
           <h1 className="text-lg font-semibold text-gray-900">ComOps</h1>
           <Link

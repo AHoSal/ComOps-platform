@@ -1,18 +1,51 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
+import { auth } from "@/lib/auth"
+import { checkRateLimit } from "@/lib/security"
+
 
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await auth()
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
     const { id } = await params
     const body = await request.json()
+
+    const rateLimit = checkRateLimit(`complete_followup_${session.user.id}`, 10, 60000)
+      if (!rateLimit.allowed) {
+        return NextResponse.json(
+          { error: "Too many requests. Please try again later." },
+          { status: 429 }
+        )
+      }
 
     if (!body.outcome) {
       return NextResponse.json(
         { error: "Outcome is required" },
         { status: 400 }
+      )
+    }
+
+    // Verify ownership
+    const existingFollowUp = await prisma.followUp.findFirst({
+      where: {
+        id,
+        contact: {
+          userId: session.user.id,
+        },
+      },
+    })
+
+    if (!existingFollowUp) {
+      return NextResponse.json(
+        { error: "Follow-up not found" },
+        { status: 404 }
       )
     }
 

@@ -8,14 +8,17 @@ datasource db {
 }
 
 model User {
-  id        String    @id @default(cuid())
-  name      String
-  email     String    @unique
-  password  String
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  contacts  Contact[]
+  id             String            @id @default(cuid())
+  name           String
+  email          String            @unique
+  password       String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  contacts       Contact[]
+  knowledgeItems KnowledgeItem[]
+  savedMessages  SavedMessage[]
 }
+
 
 model Contact {
   id             String          @id @default(cuid())
@@ -33,6 +36,7 @@ model Contact {
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   communications Communication[]
   followUps      FollowUp[]
+  invoices       Invoice[]
 }
 
 model Communication {
@@ -84,16 +88,20 @@ model Task {
 
 model SavedMessage {
   id        String   @id @default(cuid())
+  userId    String?  // Make it optional first
   title     String
   content   String
   category  String?
   tags      String   @default("[]")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 }
 
 model KnowledgeItem {
   id           String                @id @default(cuid())
+  userId       String?               // Make it optional first
   title        String
   type         String
   url          String
@@ -104,8 +112,10 @@ model KnowledgeItem {
   createdAt    DateTime              @default(now())
   updatedAt    DateTime              @updatedAt
   
+  user         User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
   collection   KnowledgeCollection?  @relation(fields: [collectionId], references: [id])
 }
+
 
 model KnowledgeCollection {
   id          String          @id @default(cuid())
@@ -125,4 +135,21 @@ model Report {
   content     String
   period      String
   generatedAt DateTime @default(now())
+}
+
+model Invoice {
+  id          String   @id @default(cuid())
+  contactId   String
+  title       String
+  description String?
+  amount      Float?
+  invoiceDate DateTime
+  fileUrl     String?
+  fileType    String?
+  notes       String?
+  status      String   @default("PENDING") // PENDING, PAID, OVERDUE, CANCELLED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  contact     Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
 }

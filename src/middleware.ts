@@ -15,23 +15,27 @@ export default auth((req) => {
   response.headers.set("X-XSS-Protection", "1; mode=block")
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-  
-  // Only add Strict-Transport-Security in production
+  response.headers.set(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'"
+  )
+
+  // Add to response headers:
   if (process.env.NODE_ENV === "production") {
-    response.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload")
+    response.headers.set("Access-Control-Allow-Origin", process.env.ALLOWED_ORIGIN || "")
+    response.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, PATCH")
+    response.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+    response.headers.set("Access-Control-Max-Age", "86400")
   }
 
-  // If logged in and trying to access auth pages, redirect to dashboard
   if (isAuthPage && isLoggedIn) {
     return NextResponse.redirect(new URL("/dashboard", req.url))
   }
 
-  // Allow auth pages and API auth routes without authentication
   if (isAuthPage || isApiAuthRoute) {
     return response
   }
 
-  // Protect all other routes
   if (!isLoggedIn) {
     const callbackUrl = req.nextUrl.pathname + req.nextUrl.search
     return NextResponse.redirect(

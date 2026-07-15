@@ -1,13 +1,14 @@
 "use client"
 
-import { useState } from "react"
-import { signIn } from "next-auth/react"
+import { useState, useEffect } from "react"
+import { signIn, useSession } from "next-auth/react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 
 export default function LoginPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const { data: session, status } = useSession()
   const callbackUrl = searchParams.get("callbackUrl") || "/dashboard"
   const registered = searchParams.get("registered")
 
@@ -17,6 +18,14 @@ export default function LoginPage() {
   })
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+
+  // If already logged in, redirect immediately
+  useEffect(() => {
+    if (status === "authenticated" && session) {
+      router.push(callbackUrl)
+      router.refresh()
+    }
+  }, [status, session, callbackUrl, router])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -32,13 +41,13 @@ export default function LoginPage() {
 
       if (result?.error) {
         setError("Invalid email or password")
-      } else {
-        router.push(callbackUrl)
-        router.refresh()
+        setLoading(false)
+      } else if (result?.ok) {
+        // Force a hard navigation to the dashboard
+        window.location.href = callbackUrl
       }
     } catch (err) {
-      setError("Something went wrong")
-    } finally {
+      setError("Something went wrong. Please try again.")
       setLoading(false)
     }
   }

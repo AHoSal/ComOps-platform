@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
+import { checkRateLimit } from "@/lib/security"
+
 
 export async function GET() {
   try {
@@ -42,6 +44,14 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
+
+    const rateLimit = checkRateLimit(`create_comm_${session.user.id}`, 10, 60000)
+      if (!rateLimit.allowed) {
+        return NextResponse.json(
+          { error: "Too many requests. Please try again later." },
+          { status: 429 }
+        )
+      }
 
     if (!body.contactId || !body.summary || !body.type) {
       return NextResponse.json(

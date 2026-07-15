@@ -7,10 +7,21 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await auth()
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
     const { id } = await params
     
-    const communication = await prisma.communication.findUnique({
-      where: { id },
+    // Verify ownership through contact relation
+    const communication = await prisma.communication.findFirst({
+      where: {
+        id,
+        contact: {
+          userId: session.user.id,
+        },
+      },
       include: {
         contact: {
           select: {
@@ -43,6 +54,11 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await auth()
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
     const { id } = await params
     const body = await request.json()
 
@@ -53,7 +69,23 @@ export async function PUT(
       )
     }
 
-    // Build update data
+    // Verify ownership
+    const existingComm = await prisma.communication.findFirst({
+      where: {
+        id,
+        contact: {
+          userId: session.user.id,
+        },
+      },
+    })
+
+    if (!existingComm) {
+      return NextResponse.json(
+        { error: "Communication not found" },
+        { status: 404 }
+      )
+    }
+
     const updateData: any = {
       type: body.type,
       summary: body.summary,
@@ -63,7 +95,6 @@ export async function PUT(
       nextSteps: body.nextSteps || null,
     }
 
-    // Use custom date if provided
     if (body.customDate) {
       updateData.createdAt = new Date(body.customDate)
     }
@@ -88,11 +119,31 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await auth()
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
     const { id } = await params
     
-    await prisma.communication.delete({
-      where: { id },
+    // Verify ownership
+    const existingComm = await prisma.communication.findFirst({
+      where: {
+        id,
+        contact: {
+          userId: session.user.id,
+        },
+      },
     })
+
+    if (!existingComm) {
+      return NextResponse.json(
+        { error: "Communication not found" },
+        { status: 404 }
+      )
+    }
+
+    await prisma.communication.delete({ where: { id } })
 
     return NextResponse.json({ success: true })
   } catch (error) {

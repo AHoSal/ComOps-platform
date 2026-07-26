@@ -57,11 +57,11 @@ export function exportToExcel(
   if (type === "DAILY" && data.dailyStats) {
     const dailyData = [
       ["Metric", "Value"],
-      ["Calls Completed", data.dailyStats.callsCompleted],
-      ["Follow-ups Completed", data.dailyStats.followUpsCompleted],
-      ["New Contacts", data.dailyStats.newContacts],
-      ["Tasks Completed", data.dailyStats.tasksCompleted],
-      ["Total Communications", data.dailyStats.totalCommunications],
+      ["Calls Completed", data.dailyStats.callsCompleted.toString()],
+      ["Follow-ups Completed", data.dailyStats.followUpsCompleted.toString()],
+      ["New Contacts", data.dailyStats.newContacts.toString()],
+      ["Tasks Completed", data.dailyStats.tasksCompleted.toString()],
+      ["Total Communications", data.dailyStats.totalCommunications.toString()],
     ]
     const ws = XLSX.utils.aoa_to_sheet(dailyData)
     ws['!cols'] = [{ wch: 25 }, { wch: 15 }]
@@ -69,9 +69,9 @@ export function exportToExcel(
   } else if (type === "WEEKLY" && data.weeklyStats) {
     const weeklyData = [
       ["Metric", "Value"],
-      ["Total Communications", data.weeklyStats.totalCommunications],
-      ["Pending Actions", data.weeklyStats.pendingActions],
-      ["New Relationships", data.weeklyStats.newRelationships],
+      ["Total Communications", data.weeklyStats.totalCommunications.toString()],
+      ["Pending Actions", data.weeklyStats.pendingActions.toString()],
+      ["New Relationships", data.weeklyStats.newRelationships.toString()],
       ["Follow-up Completion Rate", `${data.weeklyStats.followUpCompletionRate}%`],
     ]
     const ws = XLSX.utils.aoa_to_sheet(weeklyData)
@@ -81,7 +81,7 @@ export function exportToExcel(
     if (data.topContacts && data.topContacts.length > 0) {
       const contactsData = [
         ["Contact Name", "Communications", "Last Contact"],
-        ...data.topContacts.map(c => [c.name, c.communications, c.lastContact]),
+        ...data.topContacts.map(c => [c.name, c.communications.toString(), c.lastContact]),
       ]
       const ws2 = XLSX.utils.aoa_to_sheet(contactsData)
       ws2['!cols'] = [{ wch: 25 }, { wch: 18 }, { wch: 20 }]
@@ -90,11 +90,11 @@ export function exportToExcel(
   } else if (type === "MONTHLY" && data.monthlyStats) {
     const monthlyData = [
       ["Metric", "Value"],
-      ["Total Communications", data.monthlyStats.totalCommunications],
-      ["Completed Follow-ups", data.monthlyStats.completedFollowUps],
-      ["New Contacts", data.monthlyStats.newContacts],
+      ["Total Communications", data.monthlyStats.totalCommunications.toString()],
+      ["Completed Follow-ups", data.monthlyStats.completedFollowUps.toString()],
+      ["New Contacts", data.monthlyStats.newContacts.toString()],
       ["Top Communication Type", data.monthlyStats.topCommunicationType],
-      ["Average Communications/Day", data.monthlyStats.averageCommunicationsPerDay],
+      ["Average Communications/Day", data.monthlyStats.averageCommunicationsPerDay.toString()],
       ["Follow-up Completion Rate", `${data.monthlyStats.followUpCompletionRate}%`],
     ]
     const ws = XLSX.utils.aoa_to_sheet(monthlyData)
@@ -104,7 +104,7 @@ export function exportToExcel(
     if (data.topContacts && data.topContacts.length > 0) {
       const contactsData = [
         ["Contact Name", "Communications", "Last Contact"],
-        ...data.topContacts.map(c => [c.name, c.communications, c.lastContact]),
+        ...data.topContacts.map(c => [c.name, c.communications.toString(), c.lastContact]),
       ]
       const ws2 = XLSX.utils.aoa_to_sheet(contactsData)
       ws2['!cols'] = [{ wch: 25 }, { wch: 18 }, { wch: 20 }]
@@ -149,13 +149,13 @@ export function exportMonthlyCommunicationsToExcel(
   // Sort dates
   const sortedDates = Object.keys(groupedByDate).sort()
 
-  // Build the report data with day grouping
+  // Build the report data with Jalaali week grouping
   const reportData: any[] = []
   let rowNumber = 1
-  let currentWeek: string | null = null
   let currentDay: string | null = null
-  let weeklyTotals: number[] = []
+  let currentWeekStart: string | null = null
   let weekCommunications: number = 0
+  const weeklyTotals: number[] = []
 
   // Add title row
   reportData.push([`Monthly Report - ${monthLabel}`])
@@ -164,37 +164,35 @@ export function exportMonthlyCommunicationsToExcel(
   // Add header
   reportData.push(["No.", "Day", "Date", "Contact", "Summary", "Outcome"])
 
-  sortedDates.forEach((jalaaliDate, dateIndex) => {
+  sortedDates.forEach((jalaaliDate) => {
     const comms = groupedByDate[jalaaliDate]
     const christianDateFromJalaali = moment(jalaaliDate, 'jYYYY/jMM/jD').toDate()
-    // Sunday=0, Monday=1, ..., Saturday=6 in JavaScript
-    // We need: Shanbe=0, Yekshanbe=1, ..., Jome=6
     const jDayOfWeek = christianDateFromJalaali.getDay()
     const persianDayIndex = (jDayOfWeek + 1) % 7
     const dayName = persianDayNames[persianDayIndex]
     
-    // Calculate week number (Shanbe = start of week)
-    const jDateParts = jalaaliDate.split('/').map(Number)
-    const dayOfMonth = jDateParts[2]
-    const weekNumber = Math.ceil(dayOfMonth / 7)
-    const weekLabel = `Week ${weekNumber}`
-
-    // Add day separator if new day (not the first date)
-    if (currentDay !== null && currentDay !== jalaaliDate) {
-      reportData.push(["", "─".repeat(10), "─".repeat(14), "─".repeat(25), "─".repeat(45), "─".repeat(25)])
-    }
-
-    // Add week separator if new week
-    if (currentWeek !== null && currentWeek !== weekLabel) {
-      // Add weekly total before week separator
-      reportData.push(["", "", "", "", `Week Total:`, weekCommunications.toString()])
+    // Determine the start of the current Jalaali week (Shanbe = Saturday)
+    // persianDayIndex: 0=Shanbe, 1=Yekshanbe, ..., 6=Jome
+    const daysFromShanbe = persianDayIndex // How many days from Saturday
+    const weekStartMoment = moment(jalaaliDate, 'jYYYY/jMM/jD').subtract(daysFromShanbe, 'days')
+    const weekStartStr = weekStartMoment.format('jYYYY/jMM/jDD')
+    
+    // Check if this is a new week
+    if (currentWeekStart !== null && currentWeekStart !== weekStartStr) {
+      // Add weekly total for previous week
+      reportData.push(["", "", "", "", `Week Total (${currentWeekStart}):`, weekCommunications.toString()])
       reportData.push(["", "═".repeat(10), "═".repeat(14), "═".repeat(25), "═".repeat(45), "═".repeat(25)])
       reportData.push([])
       weeklyTotals.push(weekCommunications)
       weekCommunications = 0
     }
     
-    currentWeek = weekLabel
+    // Add day separator if new day (not the first date)
+    if (currentDay !== null && currentDay !== jalaaliDate) {
+      reportData.push(["", "─".repeat(10), "─".repeat(14), "─".repeat(25), "─".repeat(45), "─".repeat(25)])
+    }
+    
+    currentWeekStart = weekStartStr
     currentDay = jalaaliDate
 
     comms.forEach((comm) => {
@@ -222,7 +220,9 @@ export function exportMonthlyCommunicationsToExcel(
   reportData.push(["", "═".repeat(10), "═".repeat(14), "═".repeat(25), "═".repeat(45), "═".repeat(25)])
   reportData.push(["", "", "", "", `MONTHLY TOTAL:`, communications.length.toString()])
   reportData.push(["", "", "", "", `Total Weeks:`, weeklyTotals.length.toString()])
-  reportData.push(["", "", "", "", `Avg per Week:`, Math.round(communications.length / weeklyTotals.length).toString()])
+  if (weeklyTotals.length > 0) {
+    reportData.push(["", "", "", "", `Avg per Week:`, Math.round(communications.length / weeklyTotals.length).toString()])
+  }
 
   // Create the worksheet
   const ws = XLSX.utils.aoa_to_sheet(reportData)
@@ -246,17 +246,16 @@ export function exportMonthlyCommunicationsToExcel(
 
   let detailRowNum = 1
   sortedDates.forEach((jalaaliDate) => {
-      const comms = groupedByDate[jalaaliDate]
-      const d = moment(jalaaliDate, 'jYYYY/jMM/jD').toDate()
-      const christianDateFromJalaali = moment(jalaaliDate, 'jYYYY/jMM/jD').toDate()
-      const jDayOfWeek = christianDateFromJalaali.getDay()
-      const persianDayIndex = (jDayOfWeek + 1) % 7
-      const dayName = persianDayNames[persianDayIndex]
-      const christianDate = d.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric'
-      })
+    const comms = groupedByDate[jalaaliDate]
+    const christianDateFromJalaali = moment(jalaaliDate, 'jYYYY/jMM/jD').toDate()
+    const jDayOfWeek = christianDateFromJalaali.getDay()
+    const persianDayIndex = (jDayOfWeek + 1) % 7
+    const dayName = persianDayNames[persianDayIndex]
+    const christianDate = christianDateFromJalaali.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    })
 
     comms.forEach((comm) => {
       detailedData.push([
@@ -296,16 +295,47 @@ export function exportMonthlyCommunicationsToExcel(
   ]
   XLSX.utils.book_append_sheet(wb, wsDetailed, "Detailed View")
 
-  // Sheet 3: Weekly Summary
+  // Sheet 3: Weekly Summary with proper Jalaali weeks
   const weeklySummaryData = [
-    ["Week", "Communications", "Percentage of Month"],
+    ["Week Starting (Shanbe)", "Communications", "Percentage of Month"],
   ]
-  
-  weeklyTotals.forEach((total, index) => {
-    const percentage = Math.round((total / communications.length) * 100)
+
+  // Recalculate weeks for summary
+  const weekStartDates: string[] = []
+  const weekCommCounts: number[] = []
+  let summaryWeekStart: string | null = null
+  let summaryWeekCount = 0
+
+  sortedDates.forEach((jalaaliDate) => {
+    const comms = groupedByDate[jalaaliDate]
+    const christianDateFromJalaali = moment(jalaaliDate, 'jYYYY/jMM/jD').toDate()
+    const jDayOfWeek = christianDateFromJalaali.getDay()
+    const persianDayIndex = (jDayOfWeek + 1) % 7
+    const daysFromShanbe = persianDayIndex
+    const weekStartMoment = moment(jalaaliDate, 'jYYYY/jMM/jD').subtract(daysFromShanbe, 'days')
+    const weekStartStr = weekStartMoment.format('jYYYY/jMM/jDD')
+    
+    if (summaryWeekStart !== null && summaryWeekStart !== weekStartStr) {
+      weekStartDates.push(summaryWeekStart)
+      weekCommCounts.push(summaryWeekCount)
+      summaryWeekCount = 0
+    }
+    
+    summaryWeekStart = weekStartStr
+    summaryWeekCount += comms.length
+  })
+
+  // Add last week
+  if (summaryWeekStart) {
+    weekStartDates.push(summaryWeekStart)
+    weekCommCounts.push(summaryWeekCount)
+  }
+
+  weekCommCounts.forEach((count, index) => {
+    const percentage = communications.length > 0 ? Math.round((count / communications.length) * 100) : 0
     weeklySummaryData.push([
-      `Week ${index + 1}`,
-      total.toString(),
+      `Week of ${weekStartDates[index]}`,
+      count.toString(),
       `${percentage}%`,
     ])
   })
@@ -314,7 +344,7 @@ export function exportMonthlyCommunicationsToExcel(
   weeklySummaryData.push(["TOTAL", communications.length.toString(), "100%"])
 
   const wsWeekly = XLSX.utils.aoa_to_sheet(weeklySummaryData)
-  wsWeekly['!cols'] = [{ wch: 15 }, { wch: 20 }, { wch: 20 }]
+  wsWeekly['!cols'] = [{ wch: 25 }, { wch: 20 }, { wch: 20 }]
   XLSX.utils.book_append_sheet(wb, wsWeekly, "Weekly Summary")
 
   const fileName = `communications_${month.toLowerCase()}_${year}.xlsx`

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft, Search, Plus, User, X } from "lucide-react"
 import Link from "next/link"
+import { Suspense } from "react"
 import moment from "moment-jalaali"
 
 interface Contact {
@@ -13,7 +14,7 @@ interface Contact {
   email: string | null
 }
 
-export default function NewCommunicationPage() {
+function NewCommunicationContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const preselectedContactId = searchParams.get("contactId")
@@ -630,5 +631,13 @@ export default function NewCommunicationPage() {
         </div>
       </form>
     </div>
+  )
+}
+
+export default function NewCommunicationPage() {
+  return (
+    <Suspense fallback={<div className="text-center py-12">Loading...</div>}>
+      <NewCommunicationContent />
+    </Suspense>
   )
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense  } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
@@ -10,7 +10,7 @@ interface Contact {
   name: string
 }
 
-export default function NewFollowUpPage() {
+function NewFollowUpContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const preselectedContactId = searchParams.get("contactId")
@@ -164,5 +164,14 @@ export default function NewFollowUpPage() {
         </div>
       </form>
     </div>
+  )
+}
+
+
+export default function NewFollowUpPage() {
+  return (
+    <Suspense fallback={<div className="text-center py-12">Loading...</div>}>
+      <NewFollowUpContent />
+    </Suspense>
   )
 }

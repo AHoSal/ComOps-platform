@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft, Search, Plus, User, X, Upload } from "lucide-react"
 import Link from "next/link"
@@ -12,7 +12,7 @@ interface Contact {
   company: string | null
 }
 
-export default function NewInvoicePage() {
+function NewInvoiceContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const preselectedContactId = searchParams.get("contactId")
@@ -361,5 +361,13 @@ export default function NewInvoicePage() {
         </div>
       </form>
     </div>
+  )
+}
+
+export default function NewInvoicePage() {
+  return (
+    <Suspense fallback={<div className="text-center py-12">Loading...</div>}>
+      <NewInvoiceContent />
+    </Suspense>
   )
 }
